@@ -98,7 +98,7 @@ async function makerelease (ctx, args, argStr) {
   // Branch based on where to insert new history + strict padding
   if (historyInsertionIndex != null) {
     newHistoryLines.splice(historyInsertionIndex, newHistoryLines[historyInsertionIndex] === '' ? 1 : 0, '', ...md, '')
-  } else if (currentHistory.startsWith('#') && currentHistory.toLowerCase().includes('history')) {
+  } else if (newHistoryLines[0].startsWith('#') && newHistoryLines[0].toLowerCase().includes('history')) {
     newHistoryLines.splice(1, newHistoryLines[1] === '' ? 1 : 0, '', ...md, '')
   } else {
     newHistoryLines.unshift(...md, '')
