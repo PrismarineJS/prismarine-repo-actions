@@ -1,6 +1,7 @@
 /* eslint-env mocha */
 const cp = require('child_process')
 const fs = require('fs')
+const assert = require('assert')
 const { join } = require('path')
 globalThis.isMocha = true
 
@@ -131,6 +132,36 @@ describe('commands work', () => {
     }).catch(console.error)
   }).timeout(500)
 
+  for (const [description, history, expectedStart] of [
+    ['version-first history mentioning history.md', '## 4.39.1\n\n* Update history.md\n', '## 4.39.2\n'],
+    ['history with a title', '# History\n\n## 4.39.1\n', '# History\n\n## 4.39.2\n']
+  ]) {
+    it(`/makerelease with ${description}`, async () => {
+      process.chdir(join(__dirname, 'normal'))
+      const originalHistory = fs.readFileSync('HISTORY.md', 'utf8')
+      const originalPackage = fs.readFileSync('package.json', 'utf8')
+      try {
+        fs.writeFileSync('HISTORY.md', history)
+        const res = await commentCb({
+          type: 'pull',
+          role: 'COLLABORATOR',
+          body: '/makerelease 4.39.2',
+          username: 'superbot',
+          url: '',
+          isAuthor: true,
+          issue: { author: 'superbot', isMerged: true }
+        })
+        assert.ok(res)
+        const updatedHistory = fs.readFileSync('HISTORY.md', 'utf8')
+        assert.ok(updatedHistory.startsWith(expectedStart), updatedHistory)
+        assert.ok(updatedHistory.indexOf('## 4.39.2') < updatedHistory.indexOf('## 4.39.1'))
+      } finally {
+        fs.writeFileSync('HISTORY.md', originalHistory)
+        fs.writeFileSync('package.json', originalPackage)
+      }
+    }).timeout(500)
+  }
+
   it('/makerelease with history in README', (done) => {
     process.chdir(join(__dirname, 'history-in-readme-mock'))
     commentCb({
@@ -145,8 +176,15 @@ describe('commands work', () => {
         isMerged: true
       }
     }).then((res) => {
-      if (res) done()
-      else done(Error('failed'))
+      if (!res) return done(Error('failed'))
+      try {
+        const readme = fs.readFileSync('README.md', 'utf8')
+        assert.match(readme, /^This is a mock readme\n\n## History\n\n### 2\.0\.0\n/)
+        assert.ok(readme.indexOf('### 2.0.0') < readme.indexOf('### 1.0.0'))
+        done()
+      } catch (err) {
+        done(err)
+      }
     }).catch(console.error)
   }).timeout(500)
 
